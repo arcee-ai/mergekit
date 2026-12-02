@@ -66,8 +66,8 @@ class TestEvaluateSetting:
         q_proj = "model.layers.0.self_attn.q_proj.weight"
         a_log = "model.layers.0.linear_attn.A_log"
 
-        assert evaluate_setting(q_proj, setting) == pytest.approx(0.03)
-        assert evaluate_setting(a_log, setting) == pytest.approx(1.0)
+        assert evaluate_setting(q_proj, setting, validate=float) == pytest.approx(0.03)
+        assert evaluate_setting(a_log, setting, validate=float) == pytest.approx(1.0)
 
     def test_plain_attn_matches_both(self):
         """Plain 'attn' substring matches both self_attn and linear_attn
@@ -77,17 +77,17 @@ class TestEvaluateSetting:
         q_proj = "model.layers.0.self_attn.q_proj.weight"
         a_log = "model.layers.0.linear_attn.A_log"
 
-        assert evaluate_setting(q_proj, setting) == pytest.approx(0.03)
+        assert evaluate_setting(q_proj, setting, validate=float) == pytest.approx(0.03)
         # Both match under plain substring — callers should use '*self_attn*' to avoid this
-        assert evaluate_setting(a_log, setting) == pytest.approx(0.03)
+        assert evaluate_setting(a_log, setting, validate=float) == pytest.approx(0.03)
 
     def test_wildcard_star_matches_all(self):
         setting = self._make_setting(("*", 0.5), default=1.0)
-        assert evaluate_setting("anything.weight", setting) == pytest.approx(0.5)
+        assert evaluate_setting("anything.weight", setting, validate=float) == pytest.approx(0.5)
 
     def test_none_filter_matches_all(self):
         conds = [ConditionalParameter(filter=None, value=0.7)]
-        assert evaluate_setting("anything.weight", conds) == pytest.approx(0.7)
+        assert evaluate_setting("anything.weight", conds, validate=float) == pytest.approx(0.7)
 
     def test_first_match_wins(self):
         """evaluate_setting returns value for first matching conditional."""
@@ -96,6 +96,6 @@ class TestEvaluateSetting:
             ("mlp", 0.05),
             default=1.0,
         )
-        assert evaluate_setting("model.layers.0.self_attn.q_proj.weight", setting) == pytest.approx(0.03)
-        assert evaluate_setting("model.layers.0.mlp.down_proj.weight", setting) == pytest.approx(0.05)
-        assert evaluate_setting("model.embed_tokens.weight", setting) == pytest.approx(1.0)
+        assert evaluate_setting("model.layers.0.self_attn.q_proj.weight", setting, validate=float) == pytest.approx(0.03)
+        assert evaluate_setting("model.layers.0.mlp.down_proj.weight", setting, validate=float) == pytest.approx(0.05)
+        assert evaluate_setting("model.embed_tokens.weight", setting, validate=float) == pytest.approx(1.0)

@@ -1,4 +1,4 @@
-# Copyright (C) 2025 Arcee AI
+# Copyright (C) 2026 Arcee AI
 # SPDX-License-Identifier: LGPL-3.0-only
 
 import logging
@@ -22,9 +22,9 @@ def landmark_pca_approximate(
     num_points, d_a = points_a.shape
     batch_size, _ = targets.shape
     _, d_b = points_b.shape
-    assert (
-        points_a.shape[0] == points_b.shape[0]
-    ), "Number of points in A and B must match"
+    assert points_a.shape[0] == points_b.shape[0], (
+        "Number of points in A and B must match"
+    )
     assert targets.shape == (batch_size, d_a)
 
     effective_dim = min(d_a, d_b)
@@ -49,10 +49,11 @@ def landmark_pca_approximate(
     A_pca = torch.mm(centered_a, V_a)  # (N, effective_dim)
     B_pca = torch.mm(centered_b, V_b)  # (N, effective_dim)
 
-    # Compute Procrustes matrix and solve for optimal rotation
+    # Compute Procrustes matrix and solve for the rotation R minimizing
+    # ||A_pca R - B_pca||. With M = B^T A = U S V^T, A^T B = V S U^T, so R = V U^T.
     M = torch.mm(B_pca.t(), A_pca)  # (effective_dim, effective_dim)
     U, S, V = torch.svd(M)
-    R = torch.mm(U, V.t())  # (effective_dim, effective_dim)
+    R = torch.mm(V, U.t())  # (effective_dim, effective_dim)
 
     # Transform targets through PCA spaces and rotation
     projected_a = torch.mm(centered_targets, V_a)  # (B, effective_dim)

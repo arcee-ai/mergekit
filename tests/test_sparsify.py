@@ -12,15 +12,65 @@ def sample_tensor():
 
 
 class TestMagnitude:
+    @pytest.mark.parametrize("gamma", [0.0, 0.01, 0.25])
+    def test_strided_outlier_selection(self, gamma):
+        tensor = torch.arange(1, 13, dtype=torch.float32).reshape(3, 4).T
+        result = sparsify(
+            tensor,
+            density=0.5,
+            method=SparsificationMethod.magnitude_outliers,
+            gamma=gamma,
+        )
+        largest_kept = 12 - int(gamma * 12)
+        expected = tensor * ((tensor > largest_kept - 6) & (tensor <= largest_kept))
+        torch.testing.assert_close(result, expected)
+
     def test_full_density(self, sample_tensor):
         assert torch.equal(
             sparsify(sample_tensor, density=1, method=SparsificationMethod.magnitude),
             sample_tensor,
         )
 
-    def test_zero_density(self, sample_tensor):
-        with pytest.raises(AssertionError):
-            sparsify(sample_tensor, density=0, method=SparsificationMethod.magnitude)
+    @pytest.mark.parametrize("rescale_norm", [None, "l1", "l2", "linf"])
+    def test_zero_density(self, sample_tensor, rescale_norm):
+        result = sparsify(
+            sample_tensor,
+            density=0,
+            method=SparsificationMethod.magnitude,
+            rescale_norm=rescale_norm,
+        )
+        torch.testing.assert_close(result, torch.zeros_like(sample_tensor))
+
+    @pytest.mark.parametrize("density", [0.01, 0.5])
+    @pytest.mark.parametrize(
+        "dtype", [torch.float16, torch.bfloat16, torch.float32, torch.float64]
+    )
+    @pytest.mark.parametrize(
+        "values,expected",
+        [
+            (3.0, 3.0),
+            ([-3.0], [-3.0]),
+            ([1.0, -4.0, 2.0], [0.0, -4.0, 0.0]),
+            ([[1.0, -4.0, 2.0]], [[0.0, -4.0, 0.0]]),
+        ],
+    )
+    def test_small_tensor_retains_largest_value(self, density, dtype, values, expected):
+        tensor = torch.tensor(values, dtype=dtype)
+        result = sparsify(tensor, density, SparsificationMethod.magnitude)
+        torch.testing.assert_close(result, torch.tensor(expected, dtype=dtype))
+        torch.testing.assert_close(tensor, torch.tensor(values, dtype=dtype))
+
+    @pytest.mark.parametrize("shape", [(0,), (2, 0)])
+    @pytest.mark.parametrize("rescale_norm", [None, "l1", "l2", "linf"])
+    def test_empty_tensor(self, shape, rescale_norm):
+        tensor = torch.empty(shape)
+        result = sparsify(
+            tensor,
+            density=0.5,
+            method=SparsificationMethod.magnitude,
+            rescale_norm=rescale_norm,
+        )
+        torch.testing.assert_close(result, tensor)
 
     def test_partial_density(self, sample_tensor):
         result = sparsify(

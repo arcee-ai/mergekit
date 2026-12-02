@@ -1,4 +1,4 @@
-# Copyright (C) 2025 Arcee AI
+# Copyright (C) 2026 Arcee AI
 # SPDX-License-Identifier: LGPL-3.0-only
 
 import json
@@ -408,7 +408,9 @@ def plan_extraction(
                 wi = WeightInfo(
                     name=name + ".weight",
                     optional=True,
-                    is_embed=isinstance(module, nn.Embedding),
+                    vocabulary_axis=(
+                        0 if module is embed_in or module is embed_out else None
+                    ),
                 )
             else:
                 continue

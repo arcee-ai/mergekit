@@ -1,4 +1,4 @@
-# Copyright (C) 2025 Arcee AI
+# Copyright (C) 2026 Arcee AI
 # SPDX-License-Identifier: LGPL-3.0-only
 
 import importlib
@@ -168,9 +168,9 @@ def _load_architecture_json(text: str) -> ModelArchitecture:
         raise RuntimeError(f"Unexpected architecture kind: {data['kind']}")
 
 
-def _load_all_architectures() -> (
-    Tuple[List[ModelArchitecture], Dict[str, List[ModelArchitecture]]]
-):
+def _load_all_architectures() -> Tuple[
+    List[ModelArchitecture], Dict[str, List[ModelArchitecture]]
+]:
     architectures: List[ModelArchitecture] = []
     for f in importlib.resources.files(mergekit._data.architectures).iterdir():
         if f.is_file() and f.name.lower().endswith(".json"):

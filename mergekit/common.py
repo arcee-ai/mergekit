@@ -1,4 +1,4 @@
-# Copyright (C) 2025 Arcee AI
+# Copyright (C) 2026 Arcee AI
 # SPDX-License-Identifier: LGPL-3.0-only
 
 import binascii
@@ -153,9 +153,9 @@ class ModelReference(BaseModel, frozen=True):
         self, cache_dir: Optional[str] = None, ignore_lora: bool = False
     ) -> str:
         if not ignore_lora:
-            assert (
-                self.lora is None
-            ), "LoRA not merged - use .merged() to get a local path"
+            assert self.lora is None, (
+                "LoRA not merged - use .merged() to get a local path"
+            )
 
         path = self.model.path
         if not os.path.exists(path):
@@ -238,6 +238,8 @@ def dtype_from_name(name: Optional[str]) -> Optional[torch.dtype]:
         return torch.float16
     elif name == "float32":
         return torch.float32
+    elif name == "float64":
+        return torch.float64
     elif name == "int64":
         return torch.int64
     raise RuntimeError(f'Unimplemented dtype "{name}"')

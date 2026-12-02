@@ -1,4 +1,4 @@
-# Copyright (C) 2025 Arcee AI
+# Copyright (C) 2026 Arcee AI
 # SPDX-License-Identifier: LGPL-3.0-only
 
 import logging
@@ -46,9 +46,9 @@ class ModelGenomeDefinition(BaseModel, frozen=True):
 
         if self.merge_method == "slerp":
             assert not self.smooth, "smooth is not supported for slerp merge method"
-            assert (
-                not self.filters
-            ), "tensor name filtering is not supported for slerp merge method"
+            assert not self.filters, (
+                "tensor name filtering is not supported for slerp merge method"
+            )
 
         return self
 

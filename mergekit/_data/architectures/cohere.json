@@ -6,7 +6,7 @@
     "pre_weights": [
         {
             "name": "model.embed_tokens.weight",
-            "is_embed": true
+            "vocabulary_axis": 0
         }
     ],
     "post_weights": [
@@ -15,7 +15,7 @@
         },
         {
             "name": "lm_head.weight",
-            "is_embed": true,
+            "vocabulary_axis": 0,
             "optional": true
         }
     ],
@@ -35,7 +35,13 @@
                 "name": "model.layers.${layer_index}.mlp.up_proj.weight"
             },
             {
+                "name": "model.layers.${layer_index}.self_attn.q_norm.weight"
+            },
+            {
                 "name": "model.layers.${layer_index}.self_attn.q_proj.weight"
+            },
+            {
+                "name": "model.layers.${layer_index}.self_attn.k_norm.weight"
             },
             {
                 "name": "model.layers.${layer_index}.self_attn.k_proj.weight"

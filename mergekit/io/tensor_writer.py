@@ -1,4 +1,4 @@
-# Copyright (C) 2025 Arcee AI
+# Copyright (C) 2026 Arcee AI
 # SPDX-License-Identifier: LGPL-3.0-only
 
 import json
@@ -180,7 +180,7 @@ class TensorWriter:
                     content = {
                         "metadata": {
                             "total_size": self.total_size,
-                            "mergekit_version": "0.1.4",
+                            "mergekit_version": "0.1.5",
                         },
                         "weight_map": self.weight_map,
                     }
