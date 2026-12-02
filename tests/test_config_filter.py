@@ -38,8 +38,8 @@ class TestFilterMatches:
         assert not _filter_matches("*.weight", "model.layers.0.mlp.down_proj.bias")
 
     def test_glob_question_mark(self):
-        assert _filter_matches("layer?.mlp", "model.layer0.mlp.weight")
-        assert not _filter_matches("layer?.mlp", "model.layer10.mlp.weight")
+        assert _filter_matches("*layer?.mlp*", "model.layer0.mlp.weight")
+        assert not _filter_matches("*layer?.mlp*", "model.layer10.mlp.weight")
 
     def test_empty_filter(self):
         assert not _filter_matches("", "model.layers.0.self_attn.q_proj.weight")
@@ -99,3 +99,23 @@ class TestEvaluateSetting:
         assert evaluate_setting("model.layers.0.self_attn.q_proj.weight", setting, validate=float) == pytest.approx(0.03)
         assert evaluate_setting("model.layers.0.mlp.down_proj.weight", setting, validate=float) == pytest.approx(0.05)
         assert evaluate_setting("model.embed_tokens.weight", setting, validate=float) == pytest.approx(1.0)
+
+
+class TestGlobAnchoring:
+    """A glob filter covers the whole tensor name."""
+
+    def test_suffix_pattern_is_anchored_at_end(self):
+        assert _filter_matches("*.weight", "model.layers.0.mlp.weight")
+        assert not _filter_matches("*.weight", "model.layers.0.mlp.weight_scale")
+
+    def test_prefix_pattern_is_anchored_at_start(self):
+        assert _filter_matches("model.*", "model.embed_tokens.weight")
+        assert not _filter_matches("model.*", "lm_model.embed_tokens.weight")
+
+    def test_middle_glob_needs_explicit_wildcards(self):
+        name = "model.layers.0.self_attn.q_proj.weight"
+        assert _filter_matches("*self_attn.?_proj*", name)
+        assert not _filter_matches("self_attn.?_proj", name)
+
+    def test_glob_is_case_sensitive(self):
+        assert not _filter_matches("*.Weight", "model.layers.0.mlp.weight")
