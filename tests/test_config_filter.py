@@ -5,7 +5,7 @@
 
 import pytest
 
-from mergekit.config import _filter_matches, evaluate_setting, ConditionalParameter
+from mergekit.config import ConditionalParameter, _filter_matches, evaluate_setting
 
 
 class TestFilterMatches:
@@ -52,9 +52,7 @@ class TestEvaluateSetting:
     """Integration tests for evaluate_setting with conditional parameter lists."""
 
     def _make_setting(self, *filter_value_pairs, default=1.0):
-        conds = [
-            ConditionalParameter(filter=f, value=v) for f, v in filter_value_pairs
-        ]
+        conds = [ConditionalParameter(filter=f, value=v) for f, v in filter_value_pairs]
         conds.append(ConditionalParameter(filter=None, value=default))
         return conds
 
@@ -83,11 +81,15 @@ class TestEvaluateSetting:
 
     def test_wildcard_star_matches_all(self):
         setting = self._make_setting(("*", 0.5), default=1.0)
-        assert evaluate_setting("anything.weight", setting, validate=float) == pytest.approx(0.5)
+        assert evaluate_setting(
+            "anything.weight", setting, validate=float
+        ) == pytest.approx(0.5)
 
     def test_none_filter_matches_all(self):
         conds = [ConditionalParameter(filter=None, value=0.7)]
-        assert evaluate_setting("anything.weight", conds, validate=float) == pytest.approx(0.7)
+        assert evaluate_setting(
+            "anything.weight", conds, validate=float
+        ) == pytest.approx(0.7)
 
     def test_first_match_wins(self):
         """evaluate_setting returns value for first matching conditional."""
@@ -96,9 +98,15 @@ class TestEvaluateSetting:
             ("mlp", 0.05),
             default=1.0,
         )
-        assert evaluate_setting("model.layers.0.self_attn.q_proj.weight", setting, validate=float) == pytest.approx(0.03)
-        assert evaluate_setting("model.layers.0.mlp.down_proj.weight", setting, validate=float) == pytest.approx(0.05)
-        assert evaluate_setting("model.embed_tokens.weight", setting, validate=float) == pytest.approx(1.0)
+        assert evaluate_setting(
+            "model.layers.0.self_attn.q_proj.weight", setting, validate=float
+        ) == pytest.approx(0.03)
+        assert evaluate_setting(
+            "model.layers.0.mlp.down_proj.weight", setting, validate=float
+        ) == pytest.approx(0.05)
+        assert evaluate_setting(
+            "model.embed_tokens.weight", setting, validate=float
+        ) == pytest.approx(1.0)
 
 
 class TestGlobAnchoring:
