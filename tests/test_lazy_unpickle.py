@@ -1,3 +1,4 @@
+import pytest
 import torch
 
 from mergekit.io import LazyTensorLoader
@@ -16,3 +17,19 @@ class TestLazyUnpickle:
             assert name in loader.index.tensor_paths
             tensor = loader.get_tensor(name)
             assert torch.equal(tensor, data[name])
+
+    @pytest.mark.parametrize(
+        "dtype", [torch.bool, torch.float16, torch.bfloat16, torch.int8, torch.int64]
+    )
+    def test_lazy_unpickle_dtypes(self, tmp_path, dtype):
+        # A tensor after the first one checks that the byte offset is right too.
+        data = {
+            "a": torch.ones(2, 3).to(dtype),
+            "b": (torch.arange(6).reshape(2, 3) % 2).to(dtype),
+        }
+        torch.save(data, tmp_path / "pytorch_model.bin")
+        loader = LazyTensorLoader.from_disk(tmp_path)
+        for name, expected in data.items():
+            tensor = loader.get_tensor(name)
+            assert tensor.dtype == dtype
+            assert torch.equal(tensor, expected)
