@@ -39,11 +39,12 @@ from mergekit.tokenizer.truncate import TruncatedVocabulary
 
 def _is_weight_tying_enabled(config: Any) -> bool:
     """Return True if the model config enables tied word embeddings."""
-    if getattr(config, "tie_word_embeddings", False):
-        return True
+    tie = getattr(config, "tie_word_embeddings", None)
+    if tie is not None:
+        return bool(tie)
     text_config = getattr(config, "text_config", None)
-    if text_config is not None and getattr(text_config, "tie_word_embeddings", False):
-        return True
+    if text_config is not None:
+        return bool(getattr(text_config, "tie_word_embeddings", False))
     return False
 
 

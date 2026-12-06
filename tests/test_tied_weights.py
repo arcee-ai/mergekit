@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import torch
 from safetensors.torch import save_file
 from transformers import Gemma3ForCausalLM, Gemma3TextConfig
@@ -5,6 +7,7 @@ from transformers import Gemma3ForCausalLM, Gemma3TextConfig
 from mergekit.config import MergeConfiguration
 from mergekit.io import LazyTensorLoader
 from mergekit.merge import MergeOptions, run_merge
+from mergekit.plan import _is_weight_tying_enabled
 
 
 def _make_tiny_gemma3_text(
@@ -139,3 +142,39 @@ def test_untied_config_always_saves_lm_head(tmp_path):
     loader = LazyTensorLoader.from_disk(str(out_dir))
     assert "model.embed_tokens.weight" in loader.index.tensor_paths
     assert "lm_head.weight" in loader.index.tensor_paths
+
+
+def test_is_weight_tying_enabled_composed_config():
+    assert (
+        _is_weight_tying_enabled(
+            SimpleNamespace(
+                tie_word_embeddings=False,
+                text_config=SimpleNamespace(tie_word_embeddings=True),
+            )
+        )
+        is False
+    )
+    assert (
+        _is_weight_tying_enabled(
+            SimpleNamespace(
+                tie_word_embeddings=None,
+                text_config=SimpleNamespace(tie_word_embeddings=True),
+            )
+        )
+        is True
+    )
+
+
+def test_is_weight_tying_enabled_composed_config():
+    assert _is_weight_tying_enabled(
+        SimpleNamespace(
+            tie_word_embeddings=False,
+            text_config=SimpleNamespace(tie_word_embeddings=True),
+        )
+    ) is False
+    assert _is_weight_tying_enabled(
+        SimpleNamespace(
+            tie_word_embeddings=None,
+            text_config=SimpleNamespace(tie_word_embeddings=True),
+        )
+    ) is True
