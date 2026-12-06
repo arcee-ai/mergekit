@@ -150,7 +150,7 @@ class TestMagnitude:
         assert torch.isfinite(res).all()
         assert torch.count_nonzero(res) > 0
 
-    @pytest.mark.parametrize("shape", [(1,), (4, 1)])
+    @pytest.mark.parametrize("shape", [(), (1,), (4, 1)])
     def test_della_magprune_single_column(self, shape):
         tensor = torch.ones(shape, dtype=torch.float16)
         res = sparsify(
