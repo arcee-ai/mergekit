@@ -1,6 +1,7 @@
 # Copyright (C) 2026 Arcee AI
 # SPDX-License-Identifier: LGPL-3.0-only
 
+import logging
 import os
 import re
 import threading
@@ -15,6 +16,8 @@ from mergekit.graph import Task
 from mergekit.io.lazy_tensor_loader import LazyTensorLoader
 from mergekit.io.tensor_writer import TensorWriter
 from mergekit.options import MergeOptions
+
+LOG = logging.getLogger(__name__)
 
 
 class LoaderCache:
@@ -211,9 +214,17 @@ class SaveTensor(Task[None]):
     optional: bool = False
     dtype: Optional[str] = None
     force_main_thread: bool = False
+    tied_tensor_task: Optional[Task] = None
+    tied_dtype: Optional[str] = None
 
     def arguments(self) -> Dict[str, Task]:
-        return {"writer": self.writer_task, "tensor": self.tensor_task}
+        args: Dict[str, Task] = {
+            "writer": self.writer_task,
+            "tensor": self.tensor_task,
+        }
+        if self.tied_tensor_task is not None:
+            args["tied_tensor"] = self.tied_tensor_task
+        return args
 
     def priority(self) -> int:
         return 1000
@@ -224,13 +235,32 @@ class SaveTensor(Task[None]):
     def main_thread_only(self):
         return self.force_main_thread
 
-    def execute(self, writer: TensorWriter, tensor: Optional[torch.Tensor]) -> None:
+    def execute(
+        self,
+        writer: TensorWriter,
+        tensor: Optional[torch.Tensor],
+        tied_tensor: Optional[torch.Tensor] = None,
+    ) -> None:
         if tensor is None:
             if not self.optional:
                 raise RuntimeError(f"No value for required tensor {self.tensor_name}")
             return
         if self.dtype:
             tensor = tensor.to(dtype=dtype_from_name(self.dtype))
+        if tied_tensor is not None:
+            if self.tied_dtype:
+                tied_tensor = tied_tensor.to(dtype=dtype_from_name(self.tied_dtype))
+            if tied_tensor.device != tensor.device:
+                tied_tensor = tied_tensor.to(device=tensor.device)
+            if (
+                tensor.shape == tied_tensor.shape
+                and tensor.dtype == tied_tensor.dtype
+                and torch.equal(tensor, tied_tensor)
+            ):
+                LOG.info(
+                    f"Skipping saving {self.tensor_name} because it is identical to its tied weight"
+                )
+                return
         writer.save_tensor(name=self.tensor_name, tensor=tensor, clone=self.clone)
 
 
