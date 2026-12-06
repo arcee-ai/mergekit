@@ -37,12 +37,21 @@ from mergekit.tokenizer import BuildTokenizer, PermutedVocabulary
 from mergekit.tokenizer.truncate import TruncatedVocabulary
 
 
-def _is_weight_tying_enabled(config: Any) -> bool:
-    """Return True if the model config enables tied word embeddings."""
+def _is_weight_tying_enabled(config: Any, weight_name: Optional[str] = None) -> bool:
+    """Return True if the model config enables tied word embeddings for weight_name."""
+    text_config = getattr(config, "text_config", None)
+    if (
+        weight_name is not None
+        and weight_name.startswith("language_model.")
+        and text_config is not None
+    ):
+        text_tie = getattr(text_config, "tie_word_embeddings", None)
+        if text_tie is not None:
+            return bool(text_tie)
+
     tie = getattr(config, "tie_word_embeddings", None)
     if tie is not None:
         return bool(tie)
-    text_config = getattr(config, "text_config", None)
     if text_config is not None:
         return bool(getattr(text_config, "tie_word_embeddings", False))
     return False
@@ -356,13 +365,16 @@ class MergePlanner:
             use_async=self.options.async_write,
             max_write_threads=self.options.write_threads,
         )
-        tie_weights = _is_weight_tying_enabled(self.out_model_config)
         planned_tasks = {w.name: (w, t) for w, t in self._tensors}
         save_tasks = []
         for weight, tensor_task in self._tensors:
             tied_tensor_task = None
             tied_dtype = None
-            if tie_weights and weight.optional and weight.tied_names:
+            if (
+                weight.optional
+                and weight.tied_names
+                and _is_weight_tying_enabled(self.out_model_config, weight.name)
+            ):
                 for tied_name in weight.tied_names:
                     if tied_name in planned_tasks:
                         tied_weight, tied_tensor_task = planned_tasks[tied_name]

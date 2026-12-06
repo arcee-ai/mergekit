@@ -145,36 +145,26 @@ def test_untied_config_always_saves_lm_head(tmp_path):
 
 
 def test_is_weight_tying_enabled_composed_config():
+    cfg_top_false = SimpleNamespace(
+        tie_word_embeddings=False,
+        text_config=SimpleNamespace(tie_word_embeddings=True),
+    )
+    assert _is_weight_tying_enabled(cfg_top_false, "lm_head.weight") is False
     assert (
-        _is_weight_tying_enabled(
-            SimpleNamespace(
-                tie_word_embeddings=False,
-                text_config=SimpleNamespace(tie_word_embeddings=True),
-            )
-        )
+        _is_weight_tying_enabled(cfg_top_false, "language_model.lm_head.weight") is True
+    )
+
+    cfg_text_false = SimpleNamespace(
+        tie_word_embeddings=True,
+        text_config=SimpleNamespace(tie_word_embeddings=False),
+    )
+    assert (
+        _is_weight_tying_enabled(cfg_text_false, "language_model.lm_head.weight")
         is False
     )
-    assert (
-        _is_weight_tying_enabled(
-            SimpleNamespace(
-                tie_word_embeddings=None,
-                text_config=SimpleNamespace(tie_word_embeddings=True),
-            )
-        )
-        is True
+
+    cfg_top_none = SimpleNamespace(
+        tie_word_embeddings=None,
+        text_config=SimpleNamespace(tie_word_embeddings=True),
     )
-
-
-def test_is_weight_tying_enabled_composed_config():
-    assert _is_weight_tying_enabled(
-        SimpleNamespace(
-            tie_word_embeddings=False,
-            text_config=SimpleNamespace(tie_word_embeddings=True),
-        )
-    ) is False
-    assert _is_weight_tying_enabled(
-        SimpleNamespace(
-            tie_word_embeddings=None,
-            text_config=SimpleNamespace(tie_word_embeddings=True),
-        )
-    ) is True
+    assert _is_weight_tying_enabled(cfg_top_none, "lm_head.weight") is True
