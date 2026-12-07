@@ -5,6 +5,7 @@ import binascii
 import logging
 import os
 import os.path
+import tempfile
 from typing import (
     Any,
     Callable,
@@ -116,8 +117,6 @@ class ModelReference(BaseModel, frozen=True):
         )
 
         if not os.path.exists(out_path):
-            os.makedirs(out_path, exist_ok=True)
-
             config = self.config(trust_remote_code)
             auto_cls = get_auto_cls(config.architectures[0])
 
@@ -134,7 +133,19 @@ class ModelReference(BaseModel, frozen=True):
             )
             logging.info(f"Merging {self.lora} into {self.model}")
             model = model.merge_and_unload()
-            model.save_pretrained(out_path, safe_serialization=True)
+
+            # save to a scratch directory so that a failed or interrupted
+            # merge is never mistaken for a cached result
+            os.makedirs(cache_dir, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=cache_dir) as tmp_dir:
+                staging_path = os.path.join(tmp_dir, "merged")
+                model.save_pretrained(staging_path, safe_serialization=True)
+                try:
+                    os.rename(staging_path, out_path)
+                except OSError:
+                    # another process may have finished the same merge first
+                    if not os.path.exists(out_path):
+                        raise
             del model
 
         return ModelReference(model=ModelPath(path=out_path))
