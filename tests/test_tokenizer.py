@@ -212,6 +212,34 @@ class TestTokenizerMerges:
             ),
         )
 
+    def test_source_model_with_unused_tokens(self, model_base: str, model_padded: str):
+        # model_padded's tokenizer lists 4 tokens beyond its embedding size. They
+        # must be treated as missing from that model, not crash the permutation.
+        config = self.make_config(
+            [model_base, model_padded],
+            base_model=model_base,
+            tokenizer_source=model_padded,
+        )
+
+        def _check_embed(model_path: str):
+            check_tokenizer(expected_size=68)(model_path)
+            emb_out = ModelEmbeddings(model_path)
+            emb_padded = ModelEmbeddings(model_padded)
+            assert emb_out.embed_tokens.shape[0] == 68
+            # real tokens keep the merged values; unused ones are zero-filled
+            assert torch.allclose(
+                emb_out.token_embedding("<unk>"),
+                (
+                    ModelEmbeddings(model_base).token_embedding("<unk>")
+                    + emb_padded.token_embedding("<unk>")
+                )
+                / 2,
+                atol=1e-6,
+            )
+            assert not emb_out.token_embedding("<UNUSED_0>").any()
+
+        run_and_check_merge(config, validate=_check_embed)
+
     def test_slerp_union(self, model_base: str, model_chatml: str):
         config = self.make_config(
             [model_base, model_chatml],
