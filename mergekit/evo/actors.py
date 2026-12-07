@@ -215,7 +215,9 @@ class InMemoryMergeEvaluator(MergeActorBase):
                     )
                     tokenizer_donor = self.genome.definition.models[0]
                 tok = transformers.AutoTokenizer.from_pretrained(
-                    tokenizer_donor.model.path, use_fast=True
+                    tokenizer_donor.model.path,
+                    use_fast=True,
+                    trust_remote_code=self.merge_options.trust_remote_code,
                 )
                 tok.save_pretrained(tempdir)
 
