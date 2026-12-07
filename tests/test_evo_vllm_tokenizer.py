@@ -32,6 +32,19 @@ def test_vllm_tokenizer_donor_follows_trust_remote_code(
 ):
     """The tokenizer copied next to the vLLM model is loaded with the
     --trust-remote-code setting, like the model config, model and vLLM load."""
+    seen = _load_donor_tokenizer(monkeypatch, tmp_path, trust_remote_code, None)
+    assert seen["trust_remote_code"] is trust_remote_code
+
+
+@pytest.mark.parametrize("revision", [None, "abc123"])
+def test_vllm_tokenizer_donor_follows_revision(monkeypatch, tmp_path, revision):
+    """A donor pinned as model@revision gets its tokenizer from that revision,
+    like the other mergekit tokenizer loads."""
+    seen = _load_donor_tokenizer(monkeypatch, tmp_path, False, revision)
+    assert seen["revision"] == revision
+
+
+def _load_donor_tokenizer(monkeypatch, tmp_path, trust_remote_code, revision):
     seen = {}
 
     def fake_from_pretrained(path, **kwargs):
@@ -67,7 +80,9 @@ def test_vllm_tokenizer_donor_follows_trust_remote_code(
         lambda *a, **k: _Model(),
     )
 
-    donor = SimpleNamespace(model=SimpleNamespace(path="donor/model"))
+    donor = SimpleNamespace(
+        model=SimpleNamespace(path="donor/model", revision=revision)
+    )
     evaluator_cls = actors.InMemoryMergeEvaluator.__ray_metadata__.modified_class
     evaluator = evaluator_cls.__new__(evaluator_cls)
     evaluator.genome = SimpleNamespace(
@@ -84,4 +99,4 @@ def test_vllm_tokenizer_donor_follows_trust_remote_code(
     with pytest.raises(_StopTest):
         evaluator._maybe_init_model(None)
 
-    assert seen["trust_remote_code"] is trust_remote_code
+    return seen
