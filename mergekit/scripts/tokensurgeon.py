@@ -296,6 +296,7 @@ def compute_new_embeddings(
     token_basis: Optional[Tuple[torch.Tensor, torch.Tensor]],
     orig_tokenizer: transformers.PreTrainedTokenizerBase,
     options: TokenSurgeonOptions,
+    trust_remote_code: bool = False,
 ) -> torch.Tensor:
     assert all(t in donor_vocab for t in target_tokens)
     if options.method == ApproximationMethod.MEAN:
@@ -358,8 +359,8 @@ def compute_new_embeddings(
                 weight_scheme=options.weight_scheme,
             )
         elif options.method == ApproximationMethod.MATCHING_PURSUIT_ROPE:
-            model_config = options.model.config(trust_remote_code=False)
-            donor_config = options.donor.config(trust_remote_code=False)
+            model_config = options.model.config(trust_remote_code=trust_remote_code)
+            donor_config = options.donor.config(trust_remote_code=trust_remote_code)
             indices, coeffs, res, in_donor = batch_mp_rope(
                 targets,
                 donor_shared_embeds,
@@ -433,6 +434,7 @@ def build_embedding_matrix(
     allow_byte: bool,
     is_lm_head: bool,
     options: TokenSurgeonOptions,
+    trust_remote_code: bool = False,
 ) -> torch.Tensor:
     LOG.info(f"Building new tensor for {weight_info.name}")
     stats = TokenAssignmentStats()
@@ -508,12 +510,12 @@ def build_embedding_matrix(
     donor_tokenizer = transformers.AutoTokenizer.from_pretrained(
         options.donor.model.path,
         revision=options.donor.model.revision,
-        trust_remote_code=True,
+        trust_remote_code=trust_remote_code,
     )
     orig_tokenizer = transformers.AutoTokenizer.from_pretrained(
         options.model.model.path,
         revision=options.model.model.revision,
-        trust_remote_code=True,
+        trust_remote_code=trust_remote_code,
     )
 
     LOG.info(stats.pretty_print())
@@ -536,6 +538,7 @@ def build_embedding_matrix(
                 token_basis=token_basis,
                 orig_tokenizer=orig_tokenizer,
                 options=options,
+                trust_remote_code=trust_remote_code,
             )
             if options.new_vocab_noise:
                 new_embeds += torch.randn_like(new_embeds) * options.new_vocab_noise
@@ -754,6 +757,7 @@ def main(
             allow_byte=byte_match in (AllowMatch.YES, AllowMatch.LM_HEAD_ONLY),
             is_lm_head=False,
             options=options,
+            trust_remote_code=merge_options.trust_remote_code,
         )
     else:
         if not embed_wi.optional:
@@ -778,6 +782,7 @@ def main(
             allow_byte=byte_match in (AllowMatch.YES, AllowMatch.EMBED_ONLY),
             is_lm_head=True,
             options=options,
+            trust_remote_code=merge_options.trust_remote_code,
         )
     else:
         if not lm_head_wi.optional:
