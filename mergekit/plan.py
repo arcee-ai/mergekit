@@ -210,8 +210,18 @@ class MergePlanner:
         if passthrough_unmatched:
             base_weight = next(
                 (w for m, w in zip(models, weights_in) if m == base_model),
-                weight,
+                weights_in[0],
             )
+            if weight.optional:
+                base_index = LoaderCache().get(base_model).index
+                if not any(
+                    name in base_index.tensor_paths
+                    for name in [base_weight.name]
+                    + list(base_weight.aliases or [])
+                    + list(base_weight.tied_names or [])
+                ):
+                    logging.info(f"Skipping optional weight {weight.name}")
+                    return
             models = [base_model]
             weights_in = [base_weight]
             tensor_merge_method = merge_methods.get("passthrough")
