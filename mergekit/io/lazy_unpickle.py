@@ -180,11 +180,8 @@ def torch_lazy_load():
 
 def dtype_bytes(dtype: torch.dtype) -> int:
     """Return the number of bytes used to store a single instance of `dtype`."""
-    if dtype.is_floating_point:
-        ti = torch.finfo(dtype)
-    else:
-        ti = torch.iinfo(dtype)
-    return max(1, ti.bits // 8)
+    # finfo/iinfo reject torch.bool and complex dtypes, element_size() does not
+    return torch.empty((), dtype=dtype).element_size()
 
 
 def get_dtype(storage_type: Any):

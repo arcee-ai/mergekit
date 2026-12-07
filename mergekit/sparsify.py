@@ -158,7 +158,7 @@ def della_magprune(
     )
 
     if len(tensor.shape) < 2:
-        tensor = tensor.unsqueeze(0)
+        tensor = tensor.reshape(1, -1)
     magnitudes = tensor.abs()
 
     sorted_indices = torch.argsort(magnitudes, dim=1, descending=False)
