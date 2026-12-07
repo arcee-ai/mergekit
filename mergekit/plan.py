@@ -37,6 +37,20 @@ from mergekit.tokenizer import BuildTokenizer, PermutedVocabulary
 from mergekit.tokenizer.truncate import TruncatedVocabulary
 
 
+def _is_weight_tying_enabled(config: Any) -> bool:
+    """Return True if all configured tie_word_embeddings flags enable tying."""
+    flags = []
+    tie = getattr(config, "tie_word_embeddings", None)
+    if tie is not None:
+        flags.append(bool(tie))
+    text_config = getattr(config, "text_config", None)
+    if text_config is not None:
+        text_tie = getattr(text_config, "tie_word_embeddings", None)
+        if text_tie is not None:
+            flags.append(bool(text_tie))
+    return bool(flags) and all(flags)
+
+
 class MergePlanner:
     config: MergeConfiguration
     arch_info: ModelArchitecture
@@ -345,8 +359,19 @@ class MergePlanner:
             use_async=self.options.async_write,
             max_write_threads=self.options.write_threads,
         )
+        tie_weights = _is_weight_tying_enabled(self.out_model_config)
+        planned_tasks = {w.name: (w, t) for w, t in self._tensors}
         save_tasks = []
         for weight, tensor_task in self._tensors:
+            tied_tensor_task = None
+            tied_dtype = None
+            if tie_weights and weight.optional and weight.tied_names:
+                for tied_name in weight.tied_names:
+                    if tied_name in planned_tasks:
+                        tied_weight, tied_tensor_task = planned_tasks[tied_name]
+                        tied_dtype = tied_weight.force_dtype or self.config.out_dtype
+                        break
+
             save_tasks.append(
                 SaveTensor(
                     tensor_name=weight.name,
@@ -355,6 +380,8 @@ class MergePlanner:
                     clone=self.options.clone_tensors,
                     optional=weight.optional,
                     dtype=weight.force_dtype or self.config.out_dtype,
+                    tied_tensor_task=tied_tensor_task,
+                    tied_dtype=tied_dtype,
                 )
             )
         finalize = FinalizeModel(
