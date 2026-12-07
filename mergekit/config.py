@@ -1,6 +1,7 @@
 # Copyright (C) 2026 Arcee AI
 # SPDX-License-Identifier: LGPL-3.0-only
 
+import fnmatch
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, Union
 
 import yaml
@@ -12,6 +13,24 @@ from mergekit.tokenizer.config import TokenizerConfig
 
 ScalarParameter: TypeAlias = Union[bool, int, float, str]
 ScalarOrGradient: TypeAlias = Union[ScalarParameter, List[ScalarParameter]]
+
+_GLOB_CHARS = frozenset("*?[")
+
+
+def _filter_matches(filter_str: str, tensor_name: str) -> bool:
+    """Return True if filter_str matches tensor_name.
+
+    A filter without glob metacharacters (``*``, ``?``, ``[``) keeps the original
+    substring check. A filter with any of them is a glob over the whole tensor
+    name (:func:`fnmatch.fnmatchcase`), so both ends are anchored: ``"*.weight"``
+    matches names ending in ``.weight`` and not ``weight_scale``. Add ``*`` at
+    either end to match in the middle of a name, e.g. ``"*self_attn*"``.
+    """
+    if not filter_str or not tensor_name:
+        return False
+    if _GLOB_CHARS.intersection(filter_str):
+        return fnmatch.fnmatchcase(tensor_name, filter_str)
+    return filter_str in tensor_name
 
 
 class ConditionalParameter(BaseModel):
@@ -62,7 +81,7 @@ def evaluate_setting(
                 if (
                     (cond.filter is None)
                     or (cond.filter == "*")
-                    or (tensor_name and cond.filter in tensor_name)
+                    or (tensor_name and _filter_matches(cond.filter, tensor_name))
                 ):
                     res = evaluate_setting(
                         tensor_name, cond.value, t, validate=validate
