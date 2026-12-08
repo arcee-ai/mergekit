@@ -4,6 +4,7 @@
 import importlib.util
 import logging
 import os
+import tempfile
 import time
 import warnings
 from typing import List, Optional
@@ -393,9 +394,9 @@ def _reshard_model(
         trust_remote_code=trust_remote_code,
         lora_merge_dtype="bfloat16",
     )
+    input_models_dir = os.path.join(storage_path, "input_models")
     out_path = os.path.join(
-        storage_path,
-        "input_models",
+        input_models_dir,
         merged.model._unique_id(),
     )
 
@@ -410,19 +411,32 @@ def _reshard_model(
         torch_dtype=torch.bfloat16,
         cache_dir=os.path.join(storage_path, "transformers_cache"),
     )
-    model_hf.save_pretrained(
-        out_path, safe_serialization=True, out_shard_size=1_000_000_000_000
-    )
-    try:
-        tokenizer = transformers.AutoTokenizer.from_pretrained(
-            model.model.path,
-            revision=model.model.revision,
-            trust_remote_code=trust_remote_code,
-            use_fast=True,
+
+    # save to a scratch directory so that a failed or interrupted
+    # reshard is never mistaken for a cached result
+    os.makedirs(input_models_dir, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=input_models_dir) as tmp_dir:
+        staging_path = os.path.join(tmp_dir, "resharded")
+        model_hf.save_pretrained(
+            staging_path, safe_serialization=True, out_shard_size=1_000_000_000_000
         )
-        tokenizer.save_pretrained(out_path)
-    except Exception as e:
-        logging.warning(f"Could not save tokenizer for {model.model}", exc_info=e)
+        try:
+            tokenizer = transformers.AutoTokenizer.from_pretrained(
+                model.model.path,
+                revision=model.model.revision,
+                trust_remote_code=trust_remote_code,
+                use_fast=True,
+            )
+            tokenizer.save_pretrained(staging_path)
+        except Exception as e:
+            logging.warning(f"Could not save tokenizer for {model.model}", exc_info=e)
+
+        try:
+            os.rename(staging_path, out_path)
+        except OSError:
+            # another process may have finished the same reshard first
+            if not os.path.exists(out_path):
+                raise
 
     return ModelReference(model=out_path)
 
