@@ -1,0 +1,57 @@
+{
+  "$schema": "https://0xcopy.github.io/models-metadata/schemas/facts.v0.json",
+  "layer": "model",
+  "as_of": "2026-12-02",
+  "scope": {
+    "provider": "arcee",
+    "model": "arcee-blitz"
+  },
+  "identity": {
+    "knowledge_cutoff": "2026-04-30",
+    "source": "https://docs.arcee.ai/api-reference/models",
+    "basis": "assumed",
+    "note": "illustrative fixture; values are a shape example, not a vendor-published facts document"
+  },
+  "limit": {
+    "context": 131072,
+    "output": 8192,
+    "source": "https://docs.arcee.ai/api-reference/models",
+    "basis": "assumed",
+    "note": "illustrative fixture; values are a shape example, not a vendor-published facts document"
+  },
+  "modalities": {
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "source": "https://docs.arcee.ai/api-reference/models",
+    "basis": "assumed"
+  },
+  "capabilities": [
+    "streaming",
+    "structured_outputs",
+    "function_calling",
+    "file_search",
+    "image_input",
+    "web_search",
+    "prompt_caching"
+  ],
+  "reasoning": {
+    "param": "/reasoning/effort",
+    "levels": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "default": "medium",
+    "source": "https://docs.arcee.ai/api-reference/models",
+    "basis": "assumed",
+    "can_disable": false,
+    "note": "The documented levels do not include none."
+  }
+}
