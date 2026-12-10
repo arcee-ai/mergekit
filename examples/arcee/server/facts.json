@@ -8,18 +8,16 @@
   },
   "identity": {
     "knowledge_cutoff": "2026-04-30",
-    "snapshots": [
-      "gpt-6.1-sol"
-    ],
-    "source": "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-    "basis": "published"
+    "source": "https://docs.arcee.ai/api-reference/models",
+    "basis": "assumed",
+    "note": "illustrative fixture; values are a shape example, not a vendor-published facts document"
   },
   "limit": {
     "context": 131072,
-    "input": 922000,
     "output": 8192,
-    "source": "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-    "basis": "published"
+    "source": "https://docs.arcee.ai/api-reference/models",
+    "basis": "assumed",
+    "note": "illustrative fixture; values are a shape example, not a vendor-published facts document"
   },
   "modalities": {
     "input": [
@@ -29,8 +27,8 @@
     "output": [
       "text"
     ],
-    "source": "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-    "basis": "published"
+    "source": "https://docs.arcee.ai/api-reference/models",
+    "basis": "assumed"
   },
   "capabilities": [
     "streaming",
@@ -51,8 +49,8 @@
       "max"
     ],
     "default": "medium",
-    "source": "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-    "basis": "published",
+    "source": "https://docs.arcee.ai/api-reference/models",
+    "basis": "assumed",
     "can_disable": false,
     "note": "The documented levels do not include none."
   }
