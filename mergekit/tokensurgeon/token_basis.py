@@ -73,7 +73,7 @@ def compute_token_basis(
     donor_vocab: Dict[NormalizedToken, int],
     junk_tokens: List[int],
     k: int,
-) -> Tuple[torch.Tensor, torch.Tensor]:
+) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """Compute approximately orthogonal bases for both original and donor embeddings
     as sparse linear combinations of elements.
 
@@ -87,6 +87,8 @@ def compute_token_basis(
     Returns:
         donor_basis: Approximate orthogonal basis for donor model
         orig_basis: Approximate orthogonal basis for original model
+        donor_mean: Mean of the shared donor embeddings the bases are centered on
+        orig_mean: Mean of the shared original embeddings the bases are centered on
     """
     common_vocab = set(orig_vocab.keys()) & set(donor_vocab.keys())
     junk_set = set(junk_tokens)
@@ -112,10 +114,17 @@ def compute_token_basis(
         k=k,
         d=effective_dim,
     )
+    # The OMP weights combine centered embeddings (see sparse_linear_basis), so the
+    # bases must be built from centered embeddings too; otherwise each basis vector
+    # carries sum(weights) times the vocabulary mean.
+    donor_mean = donor_shared_embeds.to(torch.float).mean(dim=0)
+    orig_mean = orig_shared_embeds.to(torch.float).mean(dim=0)
+    donor_centered = donor_shared_embeds.to(torch.float) - donor_mean
+    orig_centered = orig_shared_embeds.to(torch.float) - orig_mean
     donor_basis = (
         torch.bmm(
             tb_weights.unsqueeze(1).to(torch.float),
-            donor_shared_embeds[tb_indices].to(torch.float),
+            donor_centered[tb_indices],
         )
         .squeeze(1)
         .to(donor_embed.dtype)
@@ -123,9 +132,9 @@ def compute_token_basis(
     orig_basis = (
         torch.bmm(
             tb_weights.unsqueeze(1).to(torch.float),
-            orig_shared_embeds[tb_indices].to(torch.float),
+            orig_centered[tb_indices],
         )
         .squeeze(1)
         .to(orig_embed.dtype)
     )
-    return (donor_basis, orig_basis)
+    return (donor_basis, orig_basis, donor_mean, orig_mean)
