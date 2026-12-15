@@ -16,6 +16,7 @@ from tests.common import (
     make_picogranite,
     make_picollama,
     make_picoLlaVa,
+    make_picowhisper,
     run_and_check_merge,
 )
 
@@ -63,6 +64,29 @@ def granite_a(tmp_path_factory):
 @pytest.fixture(scope="session")
 def granite_b(tmp_path_factory):
     return make_picogranite(tmp_path_factory.mktemp("granite_b"))
+
+
+@pytest.fixture(scope="session")
+def whisper_a(tmp_path_factory):
+    return make_picowhisper(tmp_path_factory.mktemp("whisper_a"))
+
+
+@pytest.fixture(scope="session")
+def whisper_b(tmp_path_factory):
+    return make_picowhisper(tmp_path_factory.mktemp("whisper_b"))
+
+
+class TestWhisperMerges:
+    def test_whisper_linear_merge(self, whisper_a, whisper_b):
+        config = MergeConfiguration(
+            merge_method="linear",
+            models=[
+                InputModelDefinition(model=whisper_a, parameters={"weight": 0.6}),
+                InputModelDefinition(model=whisper_b, parameters={"weight": 0.4}),
+            ],
+            dtype="bfloat16",
+        )
+        run_and_check_merge(config)
 
 
 class TestGraniteMerges:
