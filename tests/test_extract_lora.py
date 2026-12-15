@@ -23,6 +23,13 @@ def test_sv_epsilon_keeps_rank_positive_for_unchanged_weight():
     torch.testing.assert_close(weight_b @ weight_a, torch.zeros(16, 32))
 
 
+def test_sv_epsilon_zeroes_update_below_threshold():
+    task_vector = torch.diag(torch.tensor([1e-8, 0.0, 0.0, 0.0]))
+    weight_a, weight_b = decompose(task_vector, sv_epsilon=1e-6)
+    assert weight_a.shape == (1, 4)
+    torch.testing.assert_close(weight_b @ weight_a, torch.zeros(4, 4), atol=0, rtol=0)
+
+
 def test_sv_epsilon_drops_small_singular_values():
     task_vector = torch.diag(torch.tensor([3.0, 2.0, 1e-8, 0.0]))
     weight_a, weight_b = decompose(task_vector, sv_epsilon=1e-6)

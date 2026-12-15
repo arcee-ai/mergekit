@@ -239,6 +239,7 @@ class TaskVectorDecompositionTask(Task[Tuple[torch.Tensor, torch.Tensor]]):
         rank = min(self.max_rank, s.shape[0])
         if self.sv_epsilon > 0:
             rank = max(1, min((s > self.sv_epsilon).sum().item(), rank))
+            s = s.masked_fill(s <= self.sv_epsilon, 0)
         if self.distribute_scale:
             sqrt_s = torch.diag(torch.sqrt(s[:rank]))
             scale_a = sqrt_s
