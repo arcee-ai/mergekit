@@ -458,6 +458,39 @@ def test_sce_zero_variance_preserves_shape(shape, density):
     torch.testing.assert_close(result, other if density == 1 else base)
 
 
+@pytest.mark.parametrize("scale", [1.0, 1e-2, 1e-4])
+def test_sce_weights_do_not_depend_on_task_vector_scale(scale):
+    from mergekit import merge_methods
+
+    generator = torch.Generator().manual_seed(0)
+    base = torch.zeros(16, 16, dtype=torch.float64)
+    small = torch.randn(16, 16, generator=generator, dtype=torch.float64)
+    large = 3 * torch.randn(16, 16, generator=generator, dtype=torch.float64)
+    a, b = scale * small, scale * large
+    (result,) = merge_methods.get("sce")(
+        [TensorGroup.from_tensors([base, a, b], base_index=0)]
+    )
+
+    # Matrix-level coefficients are proportional to the mean squared delta.
+    w_a, w_b = a.square().mean(), b.square().mean()
+    # TIES sign consensus keeps only the delta that matches the sign of the sum.
+    majority = torch.where(torch.sign(a) == torch.sign(a + b), a, b)
+    agree = torch.sign(a) == torch.sign(b)
+    expected = torch.where(agree, (w_a * a + w_b * b) / (w_a + w_b), majority)
+    torch.testing.assert_close(result, expected)
+
+
+def test_sce_weights_keep_small_half_precision_deltas():
+    from mergekit.merge_methods.sce import sce_weight
+
+    deltas = torch.stack([torch.full((8, 8), 1e-4), torch.full((8, 8), 2e-4)])
+    weights = sce_weight(deltas.to(torch.float16))
+    assert weights.dtype == torch.float16
+    torch.testing.assert_close(
+        weights.float(), torch.tensor([0.2, 0.8]), atol=1e-3, rtol=1e-3
+    )
+
+
 def test_none_input_ids_are_rejected_at_every_entry_point():
     tensor = torch.ones(2)
     with pytest.raises(ValueError, match="IDs cannot be None"):
