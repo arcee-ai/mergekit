@@ -40,10 +40,11 @@ def subword_approximate(
             if subword_method == SubwordMethod.MEAN and len(token_ids) > 0:
                 res[idx] /= len(token_ids)
         elif subword_method == SubwordMethod.WEIGHTED_MEAN:
+            # weights increase along the token, so the last subword has the
+            # highest weight for embed_tokens; lm_head favours the first
+            # subword instead (matching FIRST_LAST)
             weights = list(range(1, len(token_ids) + 1))
-            if not is_lm_head:
-                # for embed_tokens, want last token to have highest weight
-                # (vs. first token for lm_head)
+            if is_lm_head:
                 weights = weights[::-1]
             for id, weight in zip(token_ids, weights):
                 res[idx] += weight * orig_embed[id]
