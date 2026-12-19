@@ -540,10 +540,14 @@ def build_embedding_matrix(
                 options=options,
                 trust_remote_code=trust_remote_code,
             )
+            # Out of place: approximation methods may return broadcast views
+            # (e.g. the expanded mean), which cannot be written in place.
             if options.new_vocab_noise:
-                new_embeds += torch.randn_like(new_embeds) * options.new_vocab_noise
+                new_embeds = (
+                    new_embeds + torch.randn_like(new_embeds) * options.new_vocab_noise
+                )
             if options.new_vocab_scale:
-                new_embeds *= options.new_vocab_scale
+                new_embeds = new_embeds * options.new_vocab_scale
             for ne_idx, token in enumerate(
                 new_tokens[base_idx : base_idx + batch_size]
             ):
