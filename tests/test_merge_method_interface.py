@@ -491,6 +491,22 @@ def test_sce_weights_keep_small_half_precision_deltas():
     )
 
 
+def test_sce_weights_stay_fractional_for_integer_task_vectors():
+    from mergekit.merge_methods.sce import sce_weight
+
+    deltas = torch.stack(
+        [
+            torch.full((4, 4), 1, dtype=torch.int64),
+            torch.full((4, 4), 2, dtype=torch.int64),
+        ]
+    )
+    weights = sce_weight(deltas)
+    assert weights.is_floating_point()
+    torch.testing.assert_close(weights, torch.tensor([0.2, 0.8]))
+    zero = sce_weight(torch.zeros(2, 4, 4, dtype=torch.int64))
+    torch.testing.assert_close(zero, torch.tensor([0.5, 0.5]))
+
+
 def test_none_input_ids_are_rejected_at_every_entry_point():
     tensor = torch.ones(2)
     with pytest.raises(ValueError, match="IDs cannot be None"):

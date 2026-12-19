@@ -53,11 +53,13 @@ def sce_weight(tvs: torch.Tensor) -> torch.Tensor:
     # half-precision deltas do not square to zero, and fall back to uniform
     # weights only when every task vector is exactly zero.
     work_dtype = torch.float64 if tvs.dtype == torch.float64 else torch.float32
+    # The weights are fractions in [0, 1], so never return them as integers.
+    out_dtype = tvs.dtype if tvs.is_floating_point() else work_dtype
     weights = tvs.to(work_dtype).square().reshape(tvs.shape[0], -1).mean(dim=1)
     weight_sum = torch.sum(weights)
     if weight_sum.item() <= 0:
-        return torch.ones_like(weights, dtype=tvs.dtype) / weights.shape[0]
-    return (weights / weight_sum).to(tvs.dtype)
+        return torch.ones_like(weights, dtype=out_dtype) / weights.shape[0]
+    return (weights / weight_sum).to(out_dtype)
 
 
 def sce_mask(
