@@ -38,6 +38,21 @@ def get_vocab_size(model_path: ModelPath, trust_remote_code: bool) -> Optional[i
     return None
 
 
+def embedding_size(
+    tokenizer: transformers.PreTrainedTokenizerBase,
+    pad_to_multiple_of: Optional[int] = None,
+) -> int:
+    """Number of embeddings needed for every token ID of a tokenizer.
+
+    This can be larger than the number of tokens, as some tokenizers have gaps
+    in their IDs (Yi, for example).
+    """
+    size = max(tokenizer.get_vocab().values(), default=-1) + 1
+    if pad_to_multiple_of and size % pad_to_multiple_of:
+        size += pad_to_multiple_of - size % pad_to_multiple_of
+    return size
+
+
 def get_stripped_tokenizer(
     path: ModelPath, trust_remote_code: bool = False
 ) -> transformers.PreTrainedTokenizerFast:
@@ -52,9 +67,9 @@ def get_stripped_tokenizer(
         trust_remote_code=trust_remote_code,
         use_fast=True,
     )
-    vocab_size = get_vocab_size(path, trust_remote_code=trust_remote_code) or len(
-        tokenizer.get_vocab()
-    )
+    vocab_size = get_vocab_size(
+        path, trust_remote_code=trust_remote_code
+    ) or embedding_size(tokenizer)
 
     unused_toks = [
         tok for tok, idx in tokenizer.get_vocab().items() if idx >= vocab_size
@@ -169,6 +184,23 @@ def build_union_tokenizer(
     return res
 
 
+def check_added_token_ids(source_vocab: Dict[str, int], vocab: Dict[str, int]):
+    """Raise an error if a token was added with the ID of another token.
+
+    The tokenizers library numbers new tokens from the number of existing ones,
+    so this happens if there are gaps in the existing IDs.
+    """
+    used_ids = {idx: tok for tok, idx in source_vocab.items()}
+    for tok, idx in vocab.items():
+        if tok not in source_vocab and idx in used_ids:
+            raise RuntimeError(
+                f"Can't add token {repr(tok)} to the output tokenizer: it would get "
+                f"ID {idx}, which is used by {repr(used_ids[idx])}. The tokenizer has "
+                "gaps in its token IDs, so it can't be extended. Use a tokenizer "
+                "source that already has all of the tokens."
+            )
+
+
 class TokenizerInfo(BaseModel, arbitrary_types_allowed=True):
     tokenizer: transformers.PreTrainedTokenizerBase
     permutations: Dict[ModelReference, Dict[int, int]]
@@ -214,6 +246,7 @@ def build_tokenizer(
         tokenizers[model] = model_tok
 
     LOG.info("Building output tokenizer")
+    source_vocab = tokenizer_base.get_vocab()
     # build final vocabulary
     if isinstance(tokenizer_source, ModelReference):
         tokenizer_out = transformers.AutoTokenizer.from_pretrained(
@@ -221,6 +254,7 @@ def build_tokenizer(
             revision=tokenizer_source.model.revision,
             trust_remote_code=trust_remote_code,
         )
+        source_vocab = tokenizer_out.get_vocab()
     elif tokenizer_source == "base":
         # it done
         tokenizer_out = tokenizer_base
@@ -239,6 +273,7 @@ def build_tokenizer(
         existing_tokens.add(tok)
 
     vocab_out = tokenizer_out.get_vocab()
+    check_added_token_ids(source_vocab, vocab_out)
 
     LOG.info("Building permutations")
     permutations = {}
@@ -252,7 +287,7 @@ def build_tokenizer(
 
         vocab_size = get_vocab_size(model.model, trust_remote_code=trust_remote_code)
         if vocab_size is None:
-            vocab_size = len(model_vocab)
+            vocab_size = max(model_vocab.values(), default=-1) + 1
 
         p = {}
         for tok in vocab_out:
