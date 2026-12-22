@@ -184,7 +184,7 @@ def main(
                 base_model_ref,
                 model_ref,
                 invocation,
-                os.path.basename(out_path),
+                os.path.basename(os.path.normpath(out_path)),
                 base_vocab_size=plan_result.base_vocab_size,
                 final_vocab_size=plan_result.final_vocab_size,
             )

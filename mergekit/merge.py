@@ -103,7 +103,7 @@ def run_merge(
         card_md = generate_card(
             config=merge_config,
             config_yaml=config_source,
-            name=os.path.basename(out_path),
+            name=os.path.basename(os.path.normpath(out_path)),
         )
         with open(os.path.join(out_path, "README.md"), "w", encoding="utf-8") as fp:
             fp.write(card_md)
