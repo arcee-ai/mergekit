@@ -1,6 +1,7 @@
 from typing import Dict, Optional
 
 import pytest
+import torch
 from transformers import AutoConfig
 
 from mergekit.config import (
@@ -11,6 +12,7 @@ from mergekit.config import (
     ParameterSetting,
 )
 from mergekit.io import LazyTensorLoader
+from mergekit.merge_methods import merge_tensors
 from tests.common import (
     make_gpt2size,
     make_picogranite,
@@ -168,6 +170,42 @@ class TestBasicMerges:
         )
         config.parameters = {"t": 0.35}
         run_and_check_merge(config)
+
+    @pytest.mark.parametrize("merge_method", ["linear", "task_arithmetic"])
+    def test_last_slice_with_more_sources(self, model_a, model_b, merge_method):
+        """The final norm and head use every source of the last slice."""
+        base_model = model_a if merge_method == "task_arithmetic" else None
+        config = MergeConfiguration(
+            merge_method=merge_method,
+            base_model=base_model,
+            slices=[
+                OutputSliceDefinition(
+                    sources=[InputSliceDefinition(model=model_a, layer_range=[0, 1])]
+                ),
+                OutputSliceDefinition(
+                    sources=[
+                        InputSliceDefinition(model=model_a, layer_range=[1, 2]),
+                        InputSliceDefinition(model=model_b, layer_range=[1, 2]),
+                    ]
+                ),
+            ],
+            parameters={"weight": 0.5},
+        )
+
+        def _check_final_weights(p: str):
+            merged, a, b = [
+                LazyTensorLoader.from_disk(path) for path in (p, model_a, model_b)
+            ]
+            for name in ("model.norm.weight", "lm_head.weight"):
+                expected = merge_tensors(
+                    [a.get_tensor(name), b.get_tensor(name)],
+                    merge_method,
+                    parameters={"weight": 0.5},
+                    base_index=0 if base_model else None,
+                )
+                assert torch.allclose(merged.get_tensor(name), expected), name
+
+        run_and_check_merge(config, validate=_check_final_weights)
 
     def test_nuslerp_merges(self, model_a, model_b, model_c):
         for base_model in [None, model_c]:
