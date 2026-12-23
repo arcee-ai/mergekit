@@ -42,10 +42,11 @@ def model_stock_merge_method(
     for idx, offset_a in enumerate(offsets):
         for offset_b in offsets[idx + 1 :]:
             norm_product = torch.norm(offset_a, dim=-1) * torch.norm(offset_b, dim=-1)
+            # Only guard against division by zero. Small fine-tuning updates have
+            # a norm product well below any fixed floor.
+            norm_product = torch.where(norm_product > 0, norm_product, 1)
             cos_thetas.append(
-                (
-                    (offset_a * offset_b).sum(dim=-1) / norm_product.clamp(min=1e-6)
-                ).clamp(-1, 1)
+                ((offset_a * offset_b).sum(dim=-1) / norm_product).clamp(-1, 1)
             )
 
     cos_theta = torch.stack(cos_thetas).mean(dim=0).unsqueeze(-1)
