@@ -208,6 +208,39 @@ def test_strided_filter_wise_model_stock():
     _check_strided_weights("model_stock", filter_wise=True)
 
 
+@pytest.mark.parametrize("filter_wise", [False, True])
+@pytest.mark.parametrize("scale", [1.0, 1e-3, 1e-5, 1e-8])
+def test_model_stock_weight_does_not_depend_on_update_size(device, filter_wise, scale):
+    base = torch.zeros(2, device=device)
+    a = torch.tensor([1.0, 0.0], device=device)
+    b = torch.tensor([1.0, 1.0], device=device)
+    result = merge_state_dicts(
+        [{"w": base}, {"w": a * scale}, {"w": b * scale}],
+        "model_stock",
+        base=0,
+        parameters={"filter_wise": filter_wise},
+    )["w"]
+    # The updates are 45 degrees apart at every scale.
+    cos_theta = 0.5**0.5
+    t = 2 * cos_theta / (1 + cos_theta)
+    torch.testing.assert_close(result / scale, t * (a + b) / 2)
+
+
+@pytest.mark.parametrize("filter_wise", [False, True])
+def test_model_stock_keeps_base_when_an_input_is_unchanged(device, filter_wise):
+    base = torch.tensor([1.0, 2.0], device=device)
+    other = torch.tensor([2.0, 2.0], device=device, requires_grad=True)
+    result = merge_state_dicts(
+        [{"w": base}, {"w": base.clone()}, {"w": other}],
+        "model_stock",
+        base=0,
+        parameters={"filter_wise": filter_wise},
+    )["w"]
+    torch.testing.assert_close(result, base)
+    result.sum().backward()
+    assert other.grad.isfinite().all()
+
+
 def _check_strided_weights(method_name, *, base=True, **overrides):
     method = merge_methods.get(method_name)
     base_id = (
