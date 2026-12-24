@@ -22,9 +22,10 @@ def initialize_io(
     merge_options: MergeOptions,
 ) -> Tuple[Dict[ModelReference, LazyTensorLoader], LazyTensorLoader, TensorWriter]:
     base_model = config.base_model
+    experts = config.experts + (config.shared_experts or [])
     loaders: Dict[ModelReference, LazyTensorLoader] = {}
     for model in tqdm.tqdm(
-        [base_model] + [e.source_model for e in config.experts], desc="Warm up loaders"
+        [base_model] + [e.source_model for e in experts], desc="Warm up loaders"
     ):
         loaders[model] = model.lazy_loader(
             cache_dir=merge_options.transformers_cache,
