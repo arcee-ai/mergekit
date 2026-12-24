@@ -51,17 +51,16 @@ def well_trained_tokens(
 
     bad_indices = set(unused_indices)
 
-    if lm_head is not None:
-        # check L2 norm of input embeddings
-        l2_norms = embed.norm(dim=1).float()
-        threshold = torch.quantile(l2_norms, quantile, dim=0)
-        LOG.debug(
-            f"Unused token L2 norm threshold: {threshold.item():.4f} ({int(quantile * 100)}th percentile)"
-        )
-        l2_bad_indices = torch.where(l2_norms < threshold)[0]
-        if len(l2_bad_indices) > 0:
-            bad_indices.update(l2_bad_indices.tolist())
-            LOG.info(f"Discarding {len(l2_bad_indices)} low-l2 tokens")
+    # check L2 norm of input embeddings
+    l2_norms = embed.norm(dim=1).float()
+    threshold = torch.quantile(l2_norms, quantile, dim=0)
+    LOG.debug(
+        f"Unused token L2 norm threshold: {threshold.item():.4f} ({int(quantile * 100)}th percentile)"
+    )
+    l2_bad_indices = torch.where(l2_norms < threshold)[0]
+    if len(l2_bad_indices) > 0:
+        bad_indices.update(l2_bad_indices.tolist())
+        LOG.info(f"Discarding {len(l2_bad_indices)} low-l2 tokens")
 
     if mean_unused_in is not None:
         # check cosine similarity of input embeddings
