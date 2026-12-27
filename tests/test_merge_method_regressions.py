@@ -55,7 +55,7 @@ def test_nuslerp_mixed_collinear_rows_have_finite_gradients(device, row_wise):
         dtype=torch.float64,
         device=device,
     )
-    if row_wise:
+    if not row_wise:
         a, b, expected = a.T, b.T, expected.T
     a.requires_grad_()
     b.requires_grad_()
@@ -72,7 +72,7 @@ def test_nuslerp_mixed_collinear_rows_have_finite_gradients(device, row_wise):
     result.sum().backward()
     for tensor, coefficient in ((a, 1 - t), (b, t)):
         assert tensor.grad.isfinite().all()
-        grad = tensor.grad.T if row_wise else tensor.grad
+        grad = tensor.grad if row_wise else tensor.grad.T
         # The first three rows take the linear fallback, independently of the
         # fourth row's spherical interpolation.
         torch.testing.assert_close(grad[:3], torch.full_like(grad[:3], coefficient))
@@ -202,6 +202,33 @@ def test_strided_nuslerp_modes(base, flatten, row_wise):
         nuslerp_flatten=flatten,
         nuslerp_row_wise=row_wise,
     )
+
+
+@pytest.mark.parametrize("base", [False, True])
+@pytest.mark.parametrize("row_wise", [False, True])
+def test_nuslerp_row_wise_selects_the_vectors_to_interpolate(base, row_wise):
+    generator = torch.Generator().manual_seed(42)
+    dim = 1 if row_wise else 0
+    a, b = (
+        torch.nn.functional.normalize(torch.randn(4, 6, generator=generator), dim=dim)
+        for _ in range(2)
+    )
+    models = [{"w": a}, {"w": b}]
+    if base:
+        models.insert(0, {"w": torch.zeros(4, 6)})
+    result = merge_state_dicts(
+        models,
+        "nuslerp",
+        base=0 if base else None,
+        parameters={
+            "weight": 0.5,
+            "nuslerp_flatten": False,
+            "nuslerp_row_wise": row_wise,
+        },
+    )["w"]
+    # SLERP between unit vectors stays on the unit sphere.
+    norms = torch.linalg.vector_norm(result, dim=dim)
+    torch.testing.assert_close(norms, torch.ones_like(norms))
 
 
 def test_strided_filter_wise_model_stock():
