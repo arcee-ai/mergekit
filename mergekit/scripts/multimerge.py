@@ -133,11 +133,10 @@ def patched_config(config: MergeConfiguration, merge_names: Set[str], working_di
     """
     used = set()
 
-    def _patch_mr(value: Union[dict, list, str, int, None]):
+    def _patch_mr(value: Union[dict, str]):
+        """Patch a single dumped ModelReference."""
         nonlocal used
-        if isinstance(value, list):
-            return [_patch_mr(x) for x in value]
-        elif isinstance(value, dict):
+        if isinstance(value, dict):
             if set(value.keys()) == {"model", "lora", "override_architecture"}:
                 # is a ModelReference
                 base = value["model"]["path"]
@@ -145,8 +144,7 @@ def patched_config(config: MergeConfiguration, merge_names: Set[str], working_di
                     value["model"] = value["model"].copy()
                     value["model"]["path"] = os.path.join(working_dir, base)
                     used.add(base)
-                return value
-            return {k: _patch_mr(v) for k, v in value.items()}
+            return value
         elif isinstance(value, str):
             try:
                 mr = ModelReference.model_validate(value)
@@ -164,7 +162,37 @@ def patched_config(config: MergeConfiguration, merge_names: Set[str], working_di
                 pass
         return value
 
-    new_dict = _patch_mr(config.model_dump())
+    # Only patch fields that hold model references, so settings such as
+    # merge_method, dtype or chat_template are never mistaken for a merge name.
+    def _patch_inputs(section: dict):
+        for model_def in section.get("models") or []:
+            model_def["model"] = _patch_mr(model_def["model"])
+        for slice_def in section.get("slices") or []:
+            for source in slice_def["sources"]:
+                source["model"] = _patch_mr(source["model"])
+            if slice_def.get("base_model") is not None:
+                slice_def["base_model"] = _patch_mr(slice_def["base_model"])
+
+    new_dict = config.model_dump()
+    _patch_inputs(new_dict)
+    for module in (new_dict.get("modules") or {}).values():
+        _patch_inputs(module)
+    if new_dict.get("base_model") is not None:
+        new_dict["base_model"] = _patch_mr(new_dict["base_model"])
+    if new_dict.get("tokenizer_source") not in (None, "union", "base"):
+        new_dict["tokenizer_source"] = _patch_mr(new_dict["tokenizer_source"])
+    tokenizer = new_dict.get("tokenizer")
+    if tokenizer is not None:
+        if tokenizer["source"] not in ("union", "base"):
+            tokenizer["source"] = _patch_mr(tokenizer["source"])
+        for embed in (tokenizer.get("tokens") or {}).values():
+            source = embed.get("source")
+            if isinstance(source, dict) and "kind" in source:
+                if source["kind"] == "model_token":
+                    source["model"] = _patch_mr(source["model"])
+            elif source is not None:
+                embed["source"] = _patch_mr(source)
+
     return MergeConfiguration.model_validate(new_dict), used
 
 
