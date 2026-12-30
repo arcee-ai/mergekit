@@ -1,4 +1,6 @@
+import huggingface_hub
 import pytest
+from huggingface_hub.utils import filter_repo_objects
 
 from mergekit.common import ModelPath, ModelReference
 
@@ -41,3 +43,15 @@ class TestModelReference:
 
         with pytest.raises(RuntimeError):
             ModelReference.parse("a+b+c@d+e@f@g")
+
+    def test_download_includes_chat_template(self, monkeypatch):
+        files = ["config.json", "model.safetensors", "chat_template.jinja"]
+        monkeypatch.setattr(huggingface_hub, "list_repo_files", lambda *_, **__: files)
+        monkeypatch.setattr(
+            huggingface_hub,
+            "snapshot_download",
+            lambda *_, allow_patterns, **__: list(
+                filter_repo_objects(files, allow_patterns=allow_patterns)
+            ),
+        )
+        assert ModelReference.parse("hf_user/model").local_path() == files

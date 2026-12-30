@@ -165,7 +165,7 @@ class ModelReference(BaseModel, frozen=True):
                     path, repo_type="model", revision=self.model.revision
                 )
             )
-            patterns = ["tokenizer.model", "*.json"]
+            patterns = ["tokenizer.model", "*.json", "chat_template.jinja"]
             if has_safetensors:
                 patterns.append("*.safetensors")
             else:
