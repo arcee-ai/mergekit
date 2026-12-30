@@ -237,3 +237,11 @@ def test_invalid_defaults_fail_during_parameter_resolution():
     config = RawPyTorchMergeConfig(merge_method="bad_default", models=[{"model": "a"}])
     with pytest.raises(ValidationError):
         construct_param_dicts(config, method, "w")
+
+
+def test_referenced_models_keep_recipe_order():
+    names = [f"model_{i}" for i in range(8)]
+    config = MergeConfiguration(
+        merge_method="linear", models=[{"model": name} for name in names]
+    )
+    assert [str(model) for model in config.referenced_models()] == names
