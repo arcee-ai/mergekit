@@ -7,7 +7,7 @@ models:
     parameters:
       density: 0.5
       weight: [0, 0.3, 0.7, 1] # weight gradient
-  - model: WizardLM/WizardMath-13B-V1.0
+  - model: vanillaOVO/WizardMath-13B-V1.0
     parameters:
       density: 0.33
       weight:
@@ -16,6 +16,8 @@ models:
         - value: 0
 merge_method: ties
 base_model: TheBloke/Llama-2-13B-fp16
+tokenizer:
+  source: base
 parameters:
   normalize: true
   int8_mask: true
