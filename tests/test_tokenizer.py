@@ -8,9 +8,11 @@ import tokenizers
 import torch
 from transformers import LlamaConfig, LlamaTokenizerFast, PreTrainedTokenizerBase
 
+from mergekit.common import ModelReference
 from mergekit.config import InputModelDefinition, MergeConfiguration
 from mergekit.io import LazyTensorLoader
 from mergekit.tokenizer import TokenizerConfig
+from mergekit.tokenizer.build import build_tokenizer
 from tests.common import make_picollama, run_and_check_merge
 
 
@@ -127,6 +129,36 @@ class ModelEmbeddings:
         if idx is None:
             return None
         return self.embed_tokens[idx, :]
+
+
+def test_union_adds_new_tokens_in_groups(tmp_path, monkeypatch):
+    """Each add_tokens call rebuilds the added token matcher, so don't call it per token."""
+    base_path, other_path = str(tmp_path / "base"), str(tmp_path / "other")
+    base = make_tokenizer(vocab_size=64, added_tokens=["<|base|>"])
+    special = tokenizers.AddedToken("<|other|>", rstrip=True, normalized=False)
+    other = make_tokenizer(vocab_size=300, added_tokens=["<|base|>", special])
+    for path, tok in ((base_path, base), (other_path, other)):
+        make_picollama(path, vocab_size=len(tok))
+        tok.save_pretrained(path)
+
+    calls = []
+    add_tokens = PreTrainedTokenizerBase.add_tokens
+
+    def _counted(self, *args, **kwargs):
+        calls.append(args)
+        return add_tokens(self, *args, **kwargs)
+
+    monkeypatch.setattr(PreTrainedTokenizerBase, "add_tokens", _counted)
+    models = [ModelReference.model_validate(p) for p in (base_path, other_path)]
+    out = build_tokenizer(models[0], models, "union", False, add_tokens=[]).tokenizer
+
+    vocab = out.get_vocab()
+    assert vocab.keys() == base.get_vocab().keys() | other.get_vocab().keys()
+    assert sorted(vocab.values()) == list(range(len(vocab)))
+    assert all(vocab[token] == idx for token, idx in base.get_vocab().items())
+    assert vocab["<|other|>"] == len(vocab) - 1
+    assert out.added_tokens_decoder[vocab["<|other|>"]] == special
+    assert len(calls) < 10
 
 
 class TestTokenizerMerges:

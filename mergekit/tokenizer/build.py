@@ -157,15 +157,22 @@ def build_union_tokenizer(
         )
 
     orig_base_vocab = base_tok.get_vocab()
-    for tok in out_vocab:
-        if tok in out_added_tokens:
-            continue
-
-        if tok not in orig_base_vocab:
-            res.add_tokens(tok)
-
-    for info in out_added_tokens.values():
-        res.add_tokens(info)
+    new_tokens = [
+        tok
+        for tok in out_vocab
+        if tok not in out_added_tokens and tok not in orig_base_vocab
+    ]
+    # Every add_tokens call rebuilds the matcher over all added tokens, so add each
+    # group in one call.
+    groups = [new_tokens, list(out_added_tokens.values())]
+    res_vocab = res.get_vocab()
+    if sorted(res_vocab.values()) != list(range(len(res_vocab))):
+        # With gaps in the IDs a new token can get an ID that is already in use, and
+        # the result then depends on adding them one at a time.
+        groups = [[tok] for group in groups for tok in group]
+    for group in groups:
+        if group:
+            res.add_tokens(group)
     return res
 
 
