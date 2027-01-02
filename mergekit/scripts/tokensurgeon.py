@@ -293,7 +293,9 @@ def compute_new_embeddings(
     donor_vocab: Dict[NormalizedToken, int],
     target_tokens: List[NormalizedToken],
     is_lm_head: bool,
-    token_basis: Optional[Tuple[torch.Tensor, torch.Tensor]],
+    token_basis: Optional[
+        Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]
+    ],
     orig_tokenizer: transformers.PreTrainedTokenizerBase,
     options: TokenSurgeonOptions,
     trust_remote_code: bool = False,
@@ -393,16 +395,19 @@ def compute_new_embeddings(
         )
     elif options.method == ApproximationMethod.SPARSE_TOKEN_BASIS:
         assert token_basis is not None, "Token basis must be provided for STB"
-        donor_basis, orig_basis = token_basis
+        donor_basis, orig_basis, donor_mean, orig_mean = token_basis
         donor_basis = donor_basis.to(torch.float32)
         orig_basis = orig_basis.to(torch.float32)
         # donor_basis: (basis_dim, donor_embed_dim)
         # orig_basis: (basis_dim, orig_embed_dim)
         # project target tokens into the donor basis
         # then apply those coefficients to the original basis to get the new embeddings
-        target_donor_embeds = donor_embed[
-            torch.tensor([donor_vocab[t] for t in target_tokens])
-        ].to(torch.float32) - donor_embed.mean(dim=0)
+        target_donor_embeds = (
+            donor_embed[torch.tensor([donor_vocab[t] for t in target_tokens])].to(
+                torch.float32
+            )
+            - donor_mean
+        )
         coeffs = torch.linalg.lstsq(
             donor_basis.T,
             target_donor_embeds.T,
@@ -418,7 +423,7 @@ def compute_new_embeddings(
             LOG.debug(f"Relative reconstruction error: {err_rel.mean().item():.4f}")
             LOG.debug(f"Cosine similarity: {sim.mean().item():.4f}")
 
-        return coeffs @ orig_basis + orig_embed.mean(dim=0)
+        return (coeffs @ orig_basis + orig_mean).to(orig_embed.dtype)
     else:
         raise ValueError(f"Unknown approximation method: {options.method}")
 
@@ -472,7 +477,7 @@ def build_embedding_matrix(
             safe_orig_vocab,
             safe_donor_vocab,
             junk_tokens,
-            options,
+            options.k,
         )
     else:
         token_basis = None
