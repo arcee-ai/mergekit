@@ -33,3 +33,18 @@ class TestLazyUnpickle:
             tensor = loader.get_tensor(name)
             assert tensor.dtype == dtype
             assert torch.equal(tensor, expected)
+
+    def test_lazy_unpickle_scalar_tensor(self, tmp_path):
+        data = {
+            "scalar_float": torch.tensor(1.0),
+            "scalar_int": torch.tensor(42, dtype=torch.int64),
+            "scalar_bool": torch.tensor(True),
+            "vec": torch.tensor([1.0, 2.0]),
+        }
+        torch.save(data, tmp_path / "pytorch_model.bin")
+        loader = LazyTensorLoader.from_disk(tmp_path)
+        for name, expected in data.items():
+            tensor = loader.get_tensor(name)
+            assert tensor.shape == expected.shape
+            assert tensor.dtype == expected.dtype
+            assert torch.equal(tensor, expected)

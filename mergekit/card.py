@@ -207,7 +207,7 @@ def generate_card_lora(
     if base_vocab_size and final_vocab_size and base_vocab_size != final_vocab_size:
         verb = "extended" if final_vocab_size > base_vocab_size else "reduced"
         details += (
-            f"\n\n [!WARNING]\n> The vocabulary size has been {verb} from the base "
+            f"\n\n> [!WARNING]\n> The vocabulary size has been {verb} from the base "
             f"model's {base_vocab_size} to {final_vocab_size}. To load this adapter, "
             f"you must first call `model.resize_token_embeddings({final_vocab_size})`."
         )
