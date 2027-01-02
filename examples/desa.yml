@@ -1,0 +1,21 @@
+# Replace the paths with the corresponding local checkpoints.
+# Run from the repository root with mergekit-yaml examples/desa.yml ./merged-desa --cuda
+base_model: ./models/Qwen2.5-7B-Instruct
+models:
+  - model: ./models/ToolRL-grpo-cold
+    parameters: {weight: 1.0, floor: 0.0}
+  - model: ./models/Table-R1-Zero-7B
+    parameters: {weight: 1.0, floor: 0.0}
+  - model: ./models/GiGPO-ALFWorld  # Embodied expert
+    parameters: {weight: 1.0, floor: 0.88}
+  - model: ./models/qwen2_5_7b_dapo17k_grpo_think/global_step_400/actor/huggingface
+    parameters: {weight: 1.0, floor: 0.0}
+  - model: ./models/AlphaMed-7B-instruct-rl
+    parameters: {weight: 1.0, floor: 0.0}
+merge_method: desa
+parameters:
+  beta: 1.5
+  gate_p: 0.0
+  scaling_coefficient: 1.25
+  energy_preserve: true
+dtype: bfloat16

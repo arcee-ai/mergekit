@@ -5,6 +5,7 @@ from typing import Dict, Tuple
 
 from mergekit.merge_methods.arcee_fusion import arcee_fusion_merge_method
 from mergekit.merge_methods.base import MergeMethod
+from mergekit.merge_methods.desa import desa_merge
 from mergekit.merge_methods.generalized_task_arithmetic import (
     ConsensusMethod,
     GeneralizedTaskArithmeticMerge,
@@ -49,6 +50,7 @@ for method in (
     ram_merge,
     ramplus_tl_merge,
     sce_merge,
+    desa_merge,
     linear_merge,
     slerp_merge_method,
     nuslerp_merge_method,

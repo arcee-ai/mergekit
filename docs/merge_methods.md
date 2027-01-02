@@ -17,6 +17,7 @@
   - [DELLA (`della`, `della_linear`)](#della-della-della_linear)
   - [Model Breadcrumbs (`breadcrumbs`, `breadcrumbs_ties`)](#model-breadcrumbs-breadcrumbs-breadcrumbs_ties)
   - [SCE (`sce`)](#sce-sce)
+  - [DESA (`desa`)](#desa-desa)
   - [RAM (`ram`, `ramplus_tl`)](#ram-ram-ramplus_tl)
 - [Specialized Methods](#specialized-methods)
   - [Model Stock (`model_stock`)](#model-stock-model_stock)
@@ -277,6 +278,25 @@ Finally, the (variance-selected, calculated-weighted, and sign-agreed) task vect
 - `select_topk` (global): The fraction of parameter positions to retain based on their variance values across the different input models' task vectors. For each parameter position, variance is calculated across all task vectors. Only positions corresponding to the `select_topk` fraction with the highest variances are kept (i.e., their values in all task vectors are preserved for the next steps). Positions with lower variance are zeroed out in all task vectors. Set to 1.0 (default) to disable this variance-based selection step. This corresponds to `τ` (tau) in the reference paper.
 
 **Reference:** [FuseChat: Knowledge Fusion of Chat Models](https://arxiv.org/abs/2408.07990)
+
+### DESA (`desa`)
+
+Delivered-Energy Spectral Allocation (DESA) combines experts fine-tuned from a shared `base_model`. It is useful when reinforcement learning produces much larger updates in some experts than in others.
+
+For each weight matrix, DESA keeps the top `floor(min(rows, columns) / N)` singular directions from each of the `N` weighted task vectors. It orthogonalizes the left and right directions across experts, then redistributes spectral energy (the sum of squared singular values) among them. For scalars, vectors, or matrices too small to keep one direction per expert, it averages the weighted task vectors.
+
+**Key parameters**
+
+- `weight` (per model, default `1.0`) scales the expert's difference from the base before decomposition.
+- `gate_p` (global, default `0.0`) controls how strongly to attenuate directions that change during orthogonalization. Zero disables gating. Use a nonnegative value.
+- `beta` (global, default `0.0`) adjusts the energy shares after gating. With no floors, `0` keeps the original shares, `1` gives every expert with nonzero energy an equal share, and values above `1` favor lower-energy experts.
+- `floor` (per model, default `0.0`) sets the fraction of that expert's post-gating share to retain, from `0` to `1`. For example, an expert with a 40% share and `floor: 0.75` keeps at least 30% of the total.
+- `energy_preserve` (global, default `true`) rescales the allocated singular values to restore the total energy of the retained directions before gating.
+- `scaling_coefficient` (global, default `1.0`) scales the merged update before adding it to the base.
+
+The [five-expert example](../examples/desa.yml) uses `beta: 1.5` and a retention floor for the embodied expert. Replace the local checkpoint paths before running it.
+
+See [DESA: Delivered-Energy Spectral Allocation for Merging Reinforced Experts](https://openreview.net/forum?id=EAPLudodCg).
 
 ### RAM (`ram`, `ramplus_tl`)
 
