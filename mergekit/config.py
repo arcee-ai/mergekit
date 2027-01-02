@@ -118,6 +118,7 @@ class MergeConfiguration(BaseModel):
     chat_template: Optional[str] = None
     out_dtype: Optional[str] = None
     parameters: Optional[Dict[str, ParameterSetting]] = None
+    strict_parameter_filtering: bool = False
 
     def referenced_models(self) -> List[ModelReference]:
         models = set()

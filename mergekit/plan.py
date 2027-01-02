@@ -32,7 +32,7 @@ from mergekit.io.tasks import (
 from mergekit.merge_methods import MergeMethod
 from mergekit.merge_methods.task_adapter import ExecuteMergeMethodTask
 from mergekit.options import MergeOptions
-from mergekit.parameter_resolver import resolve_parameters
+from mergekit.parameter_resolver import matches_any_filter, resolve_parameters
 from mergekit.tokenizer import BuildTokenizer, PermutedVocabulary
 from mergekit.tokenizer.truncate import TruncatedVocabulary
 
@@ -194,14 +194,48 @@ class MergePlanner:
 
         tensor_merge_method = self._method
         base_model = cfg_reader.base_model
-        global_params, tensor_params = resolve_parameters(
-            tensor_merge_method.spec,
-            tensor_name=weight.name,
-            inputs={model: w.name for model, w in zip(models, weights_in)},
-            sources=cfg_reader.parameter_sources,
-            base_model=base_model,
-            t=cfg_reader.t,
-        )
+        inputs_map = {model: w.name for model, w in zip(models, weights_in)}
+        passthrough_unmatched = False
+        if self.config.strict_parameter_filtering:
+            if base_model is None:
+                raise RuntimeError(
+                    "strict_parameter_filtering requires a base_model to be specified"
+                )
+            passthrough_unmatched = not matches_any_filter(
+                tensor_name=weight.name,
+                inputs=inputs_map,
+                sources=cfg_reader.parameter_sources,
+            )
+
+        if passthrough_unmatched:
+            base_weight = next(
+                (w for m, w in zip(models, weights_in) if m == base_model),
+                weights_in[0],
+            )
+            if weight.optional:
+                base_index = LoaderCache().get(base_model).index
+                if not any(
+                    name in base_index.tensor_paths
+                    for name in [base_weight.name]
+                    + list(base_weight.aliases or [])
+                    + list(base_weight.tied_names or [])
+                ):
+                    logging.info(f"Skipping optional weight {weight.name}")
+                    return
+            models = [base_model]
+            weights_in = [base_weight]
+            tensor_merge_method = merge_methods.get("passthrough")
+            global_params = {}
+            tensor_params = {base_model: {"scale": None}}
+        else:
+            global_params, tensor_params = resolve_parameters(
+                tensor_merge_method.spec,
+                tensor_name=weight.name,
+                inputs=inputs_map,
+                sources=cfg_reader.parameter_sources,
+                base_model=base_model,
+                t=cfg_reader.t,
+            )
 
         gather_tensors = GatherTensors(
             weight_info=ImmutableMap(data=dict(zip(models, weights_in))),

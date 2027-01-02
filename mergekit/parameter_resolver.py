@@ -6,7 +6,7 @@
 from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Tuple
 
 from mergekit.common import ModelReference
-from mergekit.config import ParameterSetting, evaluate_setting
+from mergekit.config import ConditionalParameter, ParameterSetting, evaluate_setting
 from mergekit.merge_methods.base import (
     MergeMethodSpec,
     ParameterScope,
@@ -64,3 +64,43 @@ def resolve_parameters(
             if model != base_model or p.scope == ParameterScope.INPUT
         }
     return shared, per_input
+
+
+def _setting_matches_filter(target_name: str, setting: ParameterSetting) -> bool:
+    if isinstance(setting, ConditionalParameter):
+        setting = [setting]
+    if not isinstance(setting, list) or all(
+        isinstance(e, (float, int, bool, str)) for e in setting
+    ):
+        return False
+    for cond in setting:
+        if not isinstance(cond, ConditionalParameter):
+            continue
+        if cond.filter is not None and (
+            cond.filter == "*" or (target_name and cond.filter in target_name)
+        ):
+            return True
+    return False
+
+
+def matches_any_filter(
+    *,
+    tensor_name: str,
+    inputs: Mapping[ModelReference, str],
+    sources: Callable[[Optional[ModelReference]], Iterable[Settings]],
+) -> bool:
+    """Return True if any parameter filter explicitly matches tensor_name or its inputs."""
+    for scope in sources(None):
+        if scope is None:
+            continue
+        for setting in scope.values():
+            if _setting_matches_filter(tensor_name, setting):
+                return True
+    for model, input_name in inputs.items():
+        for scope in sources(model):
+            if scope is None:
+                continue
+            for setting in scope.values():
+                if _setting_matches_filter(input_name, setting):
+                    return True
+    return False
