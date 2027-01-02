@@ -1,7 +1,7 @@
 import json
 import os
 import tempfile
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, Sequence, Union
 
 import pytest
 import tokenizers
@@ -62,8 +62,23 @@ def model_special(tmp_path_factory):
     return model_path
 
 
+@pytest.fixture(scope="session")
+def models_with_id_gaps(tmp_path_factory):
+    """Two models with a tokenizer that has no tokens for some IDs."""
+    paths = []
+    for _ in range(2):
+        path = make_picollama(tmp_path_factory.mktemp("model_id_gaps"), vocab_size=64)
+        make_tokenizer(
+            vocab_size=64, added_tokens=[], missing_ids=[3, 4, 9]
+        ).save_pretrained(path)
+        paths.append(path)
+    return paths
+
+
 def make_tokenizer(
-    vocab_size: int, added_tokens: List[Union[str, tokenizers.AddedToken]]
+    vocab_size: int,
+    added_tokens: List[Union[str, tokenizers.AddedToken]],
+    missing_ids: Sequence[int] = (),
 ) -> PreTrainedTokenizerBase:
     tokens = ["<unk>", "<s>", "</s>"] + [f"_tok_{idx}" for idx in range(3, vocab_size)]
     tokens = tokens[:vocab_size]
@@ -71,7 +86,9 @@ def make_tokenizer(
         "version": "1.0",
         "model": {
             "type": "BPE",
-            "vocab": dict(zip(tokens, range(vocab_size))),
+            "vocab": {
+                token: idx for idx, token in enumerate(tokens) if idx not in missing_ids
+            },
             "merges": [],
         },
         "added_tokens": [],
@@ -416,6 +433,57 @@ class TestTokenizerMerges:
             )
 
         run_and_check_merge(config, validate=_check_result)
+
+    @pytest.mark.parametrize("source", ["base", "union"])
+    @pytest.mark.parametrize("pad_to_multiple_of", [None, 16, 48])
+    def test_gaps_in_token_ids(self, models_with_id_gaps, source, pad_to_multiple_of):
+        config = self.make_config(
+            models_with_id_gaps,
+            base_model=models_with_id_gaps[0],
+            tokenizer_config=TokenizerConfig(
+                source=source, pad_to_multiple_of=pad_to_multiple_of
+            ),
+        )
+        inputs = [ModelEmbeddings(path) for path in models_with_id_gaps]
+
+        def _check_result(model_path: str):
+            out = ModelEmbeddings(model_path)
+            assert out.vocab == inputs[0].vocab
+
+            rows = out.embed_tokens.shape[0]
+            assert rows > max(out.vocab.values())
+            assert rows % (pad_to_multiple_of or 1) == 0
+            assert LlamaConfig.from_pretrained(model_path).vocab_size == rows
+
+            for token in out.vocab:
+                embeds = [model.token_embedding(token) for model in inputs]
+                expected = torch.stack(embeds).mean(0)
+                assert torch.allclose(out.token_embedding(token), expected, atol=1e-6)
+
+            # IDs without a token have the average embedding
+            has_token = torch.zeros(rows, dtype=torch.bool)
+            has_token[list(out.vocab.values())] = True
+            average = out.embed_tokens[has_token].mean(0)
+            unused = out.embed_tokens[~has_token]
+            assert torch.allclose(unused, average.expand_as(unused), atol=1e-6)
+
+        run_and_check_merge(config, validate=_check_result)
+
+    @pytest.mark.parametrize("via_config", [False, True])
+    def test_adding_token_with_gaps_in_token_ids(
+        self, models_with_id_gaps, model_chatml, via_config
+    ):
+        """New tokens would share the ID, and embedding, of an existing one."""
+        tokens = {"<|new|>": {"source": models_with_id_gaps[0]}} if via_config else None
+        config = self.make_config(
+            [models_with_id_gaps[0], model_chatml],
+            base_model=models_with_id_gaps[0],
+            tokenizer_config=TokenizerConfig(
+                source="base" if via_config else "union", tokens=tokens
+            ),
+        )
+        with pytest.raises(RuntimeError, match="gaps in its token IDs"):
+            run_and_check_merge(config)
 
     def make_config(
         self,

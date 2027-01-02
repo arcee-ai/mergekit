@@ -22,7 +22,7 @@ from mergekit.io.tasks import LoaderCache
 from mergekit.multigpu_executor import MultiGPUExecutor
 from mergekit.options import MergeOptions
 from mergekit.plan import MergePlanner
-from mergekit.tokenizer import TokenizerInfo
+from mergekit.tokenizer import TokenizerInfo, embedding_size
 
 LOG = logging.getLogger(__name__)
 
@@ -352,9 +352,7 @@ def _update_config_vocab(
     tokenizer: transformers.PreTrainedTokenizerBase,
     pad_to_multiple_of: Optional[int] = None,
 ):
-    vocab_size = len(tokenizer.get_vocab())
-    if pad_to_multiple_of and vocab_size % pad_to_multiple_of:
-        vocab_size = vocab_size + pad_to_multiple_of - (vocab_size % pad_to_multiple_of)
+    vocab_size = embedding_size(tokenizer, pad_to_multiple_of)
     try:
         set_config_value(
             config, arch_info.vocab_size_config_key or "vocab_size", vocab_size

@@ -9,7 +9,7 @@ import torch
 from mergekit.common import ImmutableMap, ModelReference
 from mergekit.graph import Task
 from mergekit.io.tasks import GatherTensors
-from mergekit.tokenizer.build import BuildTokenizer, TokenizerInfo
+from mergekit.tokenizer.build import BuildTokenizer, TokenizerInfo, embedding_size
 from mergekit.tokenizer.config import (
     ModelTokenEmbedding,
     TokenEmbeddingConfig,
@@ -44,17 +44,15 @@ class PermutedVocabulary(Task[Dict[ModelReference, torch.Tensor]]):
         tensors = dict(zip(models, views))
 
         vocab = tokenizer.get_vocab()
-        vocab_size = len(vocab)
-        if self.pad_to_multiple_of and vocab_size % self.pad_to_multiple_of:
-            vocab_size = (
-                vocab_size // self.pad_to_multiple_of + 1
-            ) * self.pad_to_multiple_of
+        vocab_size = embedding_size(tokenizer, self.pad_to_multiple_of)
         token_shape = views[0].shape[1:]
 
         dtype = tensors[models[0]].dtype
         for tensor in tensors.values():
             dtype = torch.promote_types(dtype, tensor.dtype)
         device = tensors[models[0]].device
+        has_token = torch.zeros(vocab_size, dtype=torch.bool, device=device)
+        has_token[list(vocab.values())] = True
 
         token_configs = dict(**(self.tokens or {}))
         tokens_to_average = self.assign_embedding_sources(
@@ -108,9 +106,10 @@ class PermutedVocabulary(Task[Dict[ModelReference, torch.Tensor]]):
                     )
 
             if vocab_size > len(vocab):
-                # as suggested by https://nlp.stanford.edu/~johnhew/vocab-expansion.html
-                avg_embed = torch.mean(new_embed[: len(vocab)], dim=0)
-                new_embed[len(vocab) :] = avg_embed
+                # Fill in padding and gaps in the token IDs, as suggested by
+                # https://nlp.stanford.edu/~johnhew/vocab-expansion.html
+                avg_embed = torch.mean(new_embed[has_token], dim=0)
+                new_embed[~has_token] = avg_embed
             result[model] = new_embed.movedim(0, self.vocabulary_axis)
 
         return result
