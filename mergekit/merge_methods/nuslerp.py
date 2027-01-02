@@ -77,13 +77,13 @@ def nuslerp_merge_method(
             t,
             tensors[0] - base_tensor,
             tensors[1] - base_tensor,
-            dim=0 if nuslerp_row_wise else -1,
+            dim=-1 if nuslerp_row_wise else 0,
             flatten=nuslerp_flatten,
         )
     return nuslerp(
         t,
         tensors[0],
         tensors[1],
-        dim=0 if nuslerp_row_wise else -1,
+        dim=-1 if nuslerp_row_wise else 0,
         flatten=nuslerp_flatten,
     )
